@@ -23,6 +23,7 @@ import prevue.application.domain.model.ResourceId
 import prevue.application.domain.model.WatchRoot
 import prevue.application.domain.model.ModuleGraph
 import prevue.application.lang.runCatchingCancellable
+import prevue.application.lang.slashed
 import prevue.application.port.SourceFileRepository
 import prevue.application.lang.PrevueDispatchers
 
@@ -39,7 +40,7 @@ internal class ProjectFiles(
     private data class Change(val name: String, val rel: String, val there: Boolean)
 
     private val state = MutableStateFlow<State>(State.Building(emptyList()))
-    private val canonicalRoot = repoRoot.canonicalPath + "/"
+    private val canonicalRoot = repoRoot.canonicalPath + File.separator
     private val watchedDirs = watchRoots.map { File(it.location) }
     private val sourceRoots: List<String> = graph.roots.map { it.location }
 
@@ -52,14 +53,14 @@ internal class ProjectFiles(
     private fun State.pendingOrEmpty() = (this as? State.Building)?.pending.orEmpty()
 
     private suspend fun walk(): Map<String, List<String>> {
-        val prefix = repoRoot.absolutePath + "/"
+        val prefix = repoRoot.absolutePath + File.separator
         val files = sortedMapOf<String, MutableList<String>>()
         val ctx = currentCoroutineContext()
         repoRoot.walkTopDown().onEnter { ctx.ensureActive(); it.name !in SKIP }
             .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
             .forEach {
                 ctx.ensureActive()
-                files.getOrPut(it.name) { mutableListOf() } += it.absolutePath.removePrefix(prefix)
+                files.getOrPut(it.name) { mutableListOf() } += it.absolutePath.removePrefix(prefix).slashed()
             }
         return files
     }
@@ -75,7 +76,7 @@ internal class ProjectFiles(
         null
     }
 
-    override fun isPathTarget(target: String): Boolean = target.endsWith(".kt") || target.contains('/') || has(File(target))
+    override fun isPathTarget(target: String): Boolean = target.endsWith(".kt") || target.slashed().contains('/') || has(File(target))
 
     override fun identify(path: String): SourceId = SourceId(File(path).canonicalPath)
 
@@ -150,20 +151,20 @@ internal class ProjectFiles(
 
     private fun rel(f: File, path: String): String? {
         if (f.extension != "kt" && f.extension != "java") return null
-        val prefix = listOf(canonicalRoot, repoRoot.absolutePath + "/").firstOrNull(path::startsWith) ?: return null
-        val r = path.removePrefix(prefix)
+        val prefix = listOf(canonicalRoot, repoRoot.absolutePath + File.separator).firstOrNull(path::startsWith) ?: return null
+        val r = path.removePrefix(prefix).slashed()
         return r.takeIf { r.split('/').dropLast(1).none { it in SKIP } }
     }
 
     override fun index(): SourceIndex? = ready()?.let { files ->
-        SourceIndex(repoRoot.absolutePath, sourceRoots.map { it.removePrefix(repoRoot.absolutePath + "/") }, files)
+        SourceIndex(repoRoot.absolutePath, sourceRoots.map { it.removePrefix(repoRoot.absolutePath + File.separator).slashed() }, files)
     }
 
     override suspend fun sourceFiles(): List<SourceFile> {
-        val roots = sourceRoots.map { "$it/" }
+        val roots = sourceRoots.map { it + File.separator }
         val done = state.first { it !is State.Building }
         if (done is State.Failed) throw done.cause
-        return (done as State.Ready).files.values.asSequence().flatten().filter { it.endsWith(".kt") }.map { canonicalRoot + it }
+        return (done as State.Ready).files.values.asSequence().flatten().filter { it.endsWith(".kt") }.map { File(canonicalRoot, it).path }
             .filter { p -> roots.any { p.startsWith(it) } }.map(::identify).distinct().map(::source).toList()
     }
 
@@ -173,7 +174,7 @@ internal class ProjectFiles(
 
     private fun ready() = (state.value as? State.Ready)?.files
 
-    private fun abs(rel: String) = repoRoot.absolutePath + "/" + rel
+    private fun abs(rel: String) = File(repoRoot.absolutePath, rel).path
 
     private companion object {
         val SKIP = setOf(".git", "build", ".gradle", ".kotlin", ".idea")

@@ -1,8 +1,8 @@
-import os
-import signal
 import subprocess
 import threading
 import time
+
+from launcher import host
 
 GRACE_SECONDS = 3
 DRAIN_SECONDS = 5
@@ -17,11 +17,11 @@ class TimedOut(Stopped):
     pass
 
 
-def signal_group(child, number):
+def end_child(child, hard=False):
     if child.poll() is not None:
         return
     try:
-        os.killpg(child.pid, number)
+        host.end_group(child.pid, hard)
     except OSError:
         pass
 
@@ -45,8 +45,8 @@ class Job:
                     self.end(self.child)
 
     def end(self, child):
-        signal_group(child, signal.SIGTERM)
-        timer = threading.Timer(GRACE_SECONDS, signal_group, (child, signal.SIGKILL))
+        end_child(child)
+        timer = threading.Timer(GRACE_SECONDS, end_child, (child, True))
         timer.daemon = True
         timer.start()
 
@@ -62,7 +62,7 @@ class Job:
     def run(self, argv, **options):
         with self.lock:
             self.check()
-            child = self.child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True, **options)
+            child = self.child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, **host.own_group(), **options)
         try:
             stdout, stderr = self.finish(child)
         finally:

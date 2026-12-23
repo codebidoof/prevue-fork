@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[2]))
 from clients.mcp.job import Job, Stopped, TimedOut
 from clients.sdk import commands
 from clients.sdk.contract import COMMANDS, LOCATORS, Refusal, all_args, validate
+from launcher.host import utf8_stdio
 from launcher.locations import DIST, HELP, ROOT
 
 WAIT_MARGIN = 20
@@ -369,4 +370,5 @@ def serve(lines, out):
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     serve(sys.stdin, sys.stdout)

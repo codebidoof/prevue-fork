@@ -18,8 +18,10 @@ from urllib.request import urlopen
 if not __package__:
     sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[1]))
 
+from launcher import host
 from launcher.call import worker_argv
 from launcher.locations import DIST, ROOT
+from launcher.server_records import command_of, signal0
 
 
 def viewer_dir():
@@ -54,7 +56,7 @@ def language(lang):
 
 
 def read_state(directory):
-    return json.loads((Path(directory) / "state.json").read_text(encoding="utf-8"))
+    return json.loads(host.patiently(lambda: (Path(directory) / "state.json").read_text(encoding="utf-8")))
 
 
 def update_state(directory, **changes):
@@ -62,7 +64,7 @@ def update_state(directory, **changes):
     state = dict(read_state(directory), **changes)
     temporary = directory / (uuid.uuid4().hex + ".tmp")
     temporary.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
-    temporary.replace(directory / "state.json")
+    host.patiently(lambda: temporary.replace(directory / "state.json"))
     return state
 
 
@@ -90,6 +92,8 @@ def serve(directory):
     acknowledged = None
 
     class Handler(SimpleHTTPRequestHandler):
+        extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".css": "text/css"}
+
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(viewer_dir()), **kwargs)
 
@@ -151,11 +155,7 @@ def serve(directory):
 
 
 def process_alive(pid):
-    try:
-        os.kill(pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
+    return signal0(pid) != "esrch"
 
 
 def target_file(mode, given):
@@ -166,6 +166,8 @@ def target_file(mode, given):
 def open_browser(url, disabled):
     if disabled or os.environ.get("CODEX_SANDBOX") == "seatbelt":
         return False
+    if host.WINDOWS:
+        return host.open_url(url)
     command = shutil.which("open") or shutil.which("xdg-open")
     if not command:
         return False
@@ -193,10 +195,10 @@ def stop_servers():
             if read_state(directory).get("root") != str(ROOT):
                 continue
             info = json.loads((directory / "server.json").read_text())
-            process = subprocess.run(["ps", "-p", str(info["pid"]), "-o", "args="], capture_output=True, text=True).stdout
+            process = command_of(info["pid"]) or ""
             if str(Path(__file__).resolve()) not in process or " serve " not in process or str(directory) not in process:
                 continue
-            os.kill(info["pid"], signal.SIGTERM)
+            host.end_process(info["pid"])
             shutil.rmtree(directory)
         except (OSError, ValueError):
             pass
@@ -250,7 +252,7 @@ def run(mode, port, given, call):
     log = home / "servers" / ("preparation-server-%s.log" % port)
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("w") as server_log:
-        server = subprocess.Popen([sys.executable, __file__, "serve", str(directory)], start_new_session=True,
+        server = subprocess.Popen([sys.executable, __file__, "serve", str(directory)], **host.own_group(),
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=server_log)
     child = None
     opened = False
@@ -262,7 +264,7 @@ def run(mode, port, given, call):
         nonlocal interrupted
         interrupted = True
         if child and child.poll() is None:
-            os.killpg(child.pid, signal.SIGTERM)
+            host.end_group(child.pid)
 
     previous_term = signal.signal(signal.SIGTERM, stop)
     previous_int = signal.signal(signal.SIGINT, stop)
@@ -293,7 +295,7 @@ def run(mode, port, given, call):
             if interrupted:
                 raise InterruptedError(say("prep.stopped"))
             child = subprocess.Popen(worker_argv(inner, command, arguments, seat), stdout=subprocess.PIPE,
-                                     text=True, start_new_session=True)
+                                     encoding="utf-8", errors="replace", **host.own_group())
             output, _ = child.communicate()
             if interrupted:
                 raise InterruptedError(say("prep.stopped"))
@@ -338,4 +340,5 @@ def run(mode, port, given, call):
 
 
 if __name__ == "__main__":
+    host.utf8_stdio()
     serve(sys.argv[2])

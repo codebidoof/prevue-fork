@@ -4,6 +4,7 @@ import java.io.File
 import java.util.zip.ZipFile
 import prevue.infrastructure.source.isUnder
 import prevue.application.lang.runCatchingCancellable
+import prevue.application.lang.slashed
 import prevue.infrastructure.json.Json
 import prevue.infrastructure.json.string
 import prevue.infrastructure.json.strings
@@ -94,7 +95,10 @@ internal class ClasspathSpec(
     val modulePath: String = project.trim(':').replace(':', '/')
 
     val ownClassPath: List<String> = derivation.compileOwnClassPath
-        ?: projectClassPath.filter { p -> declaredModuleDir?.let { p.startsWith("$it/build/") } ?: p.contains("/$modulePath/build/") }
+        ?: projectClassPath.filter { path ->
+            val location = path.slashed()
+            declaredModuleDir?.let { location.startsWith("${it.slashed()}/build/") } ?: location.contains("/$modulePath/build/")
+        }
 
     fun kotlinOutputs(): List<File> = ownClassPath.map(::File).filter { it.name != "R.jar" && it.path !in rClassJars }
 
@@ -103,10 +107,10 @@ internal class ClasspathSpec(
         else f.takeIf { it.name.endsWith(".jar") }
     }
 
-    val moduleDir: File = ownClassPath.firstOrNull()?.let { File(declaredModuleDir ?: it.substringBefore("/build/")) }
+    val moduleDir: File = ownClassPath.firstOrNull()?.let { File(declaredModuleDir ?: it.slashed().substringBefore("/build/")) }
         ?: error("$project 의 자기 산출물이 클래스패스에 없다 — 모듈이 컴파일된 적이 없거나 덤프가 낡았다")
 
-    val repoRoot: File = File(declaredRepoRoot ?: moduleDir.absolutePath.removeSuffix("/$modulePath"))
+    val repoRoot: File = File(declaredRepoRoot ?: moduleDir.absolutePath.slashed().removeSuffix("/$modulePath"))
 
     val kotlinModuleName: String by lazy {
         ownClassPath.firstNotNullOfOrNull { findKotlinModuleName(File(it)) }
@@ -200,8 +204,8 @@ internal class ClasspathSpec(
     }
 
     fun dependency(project: String): ClasspathSpec {
-        val dir = moduleDirs[project] ?: (repoRoot.path + "/" + project.trim(':').replace(':', '/'))
-        val own = projectClassPath.filter { it.startsWith("$dir/build/") && it !in rClassJars }
+        val dir = (moduleDirs[project] ?: (repoRoot.path + "/" + project.trim(':').replace(':', '/'))).slashed()
+        val own = projectClassPath.filter { it.slashed().startsWith("$dir/build/") && it !in rClassJars }
         require(own.isNotEmpty()) { "$project 의 산출물이 ${this.project} 덤프에 없다" }
         val exact = moduleCompileClassPaths[project]?.takeIf { it.isNotEmpty() }
         val base = exact?.let { it + compileClassPath.filter { p -> p !in it } } ?: compileClassPath
@@ -216,17 +220,17 @@ internal class ClasspathSpec(
 
     val projectModules: List<String>
         get() {
-            val byDir = moduleDirs.entries.associate { (path, dir) -> dir to path }
+            val byDir = moduleDirs.entries.associate { (path, dir) -> dir.slashed() to path }
             return projectClassPath.asSequence()
-                .filter { File(it).isUnder(repoRoot) && "/build/" in it }
+                .filter { File(it).isUnder(repoRoot) }.map { it.slashed() }.filter { "/build/" in it }
                 .map { it.substringBefore("/build/") }
-                .map { dir -> byDir[dir] ?: (":" + dir.removePrefix(repoRoot.path + "/").replace('/', ':')) }
+                .map { dir -> byDir[dir] ?: (":" + dir.removePrefix(repoRoot.path.slashed() + "/").replace('/', ':')) }
                 .filter { it != ":" && it != project }
                 .distinct().toList()
         }
 
     companion object {
-        fun appHolds(home: ClasspathSpec, app: ClasspathSpec): Boolean = app.classPath.any { it.startsWith(home.moduleDir.path + "/build/") }
+        fun appHolds(home: ClasspathSpec, app: ClasspathSpec): Boolean = app.classPath.any { File(it).isUnder(File(home.moduleDir, "build")) }
 
         fun forRender(home: ClasspathSpec, app: ClasspathSpec?, overlay: File): Pair<ClasspathSpec, Boolean> {
             val onApp = app != null && appHolds(home, app)

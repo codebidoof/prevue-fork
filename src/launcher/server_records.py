@@ -14,6 +14,11 @@ import subprocess
 import sys
 import time
 
+if not __package__:
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from launcher import host
+
 # bin/prevue start 의 RUN 과 Respawn.start 가 띄우는 메인 클래스. 이름을 바꾸면 여기도 바꾼다.
 SERVER_MAIN = "prevue.server.MainKt"
 # 부팅 뒤 시계가 조금 고쳐져도(NTP) 이번 부팅의 기록을 부팅 전으로 읽지 않게 둔다
@@ -27,6 +32,8 @@ def boot_time():
     sysctl kern.boottime 은 Codex 샌드박스가 막는다. macOS 의 CLOCK_MONOTONIC 은 (지금 - kern.boottime)이라 잠잔 시간이 들고
     샌드박스에서도 읽힌다(실측: 둘이 µs 까지 같다). 리눅스의 CLOCK_MONOTONIC 은 잠잔 시간을 빼므로 /proc/stat 의 btime 을 본다.
     """
+    if host.WINDOWS:
+        return host.boot_time()
     if sys.platform.startswith("linux"):
         try:
             with open("/proc/stat") as f:
@@ -53,6 +60,8 @@ def before_boot(mtime, boot):
 def signal0(pid):
     """kill -0 의 답 — "ok" · "eperm"(있다. 남의 프로세스이거나, 샌드박스가 밖의 프로세스로 가는 신호를 막는다) · "esrch"(없다).
     종료 코드만 보면 eperm 과 esrch 가 같아(셸의 kill 은 둘 다 1) 샌드박스 밖에서 띄운 산 서버가 죽은 것으로 읽힌다."""
+    if host.WINDOWS:
+        return host.signal0(pid)
     try:
         os.kill(pid, 0)
         return "ok"
@@ -64,6 +73,8 @@ def signal0(pid):
 
 def command_of(pid):
     """그 pid 의 명령줄. 읽을 수 없으면 None — Codex 샌드박스는 ps 실행을 막는다(실측). 리눅스는 ps 가 없는 이미지가 있어 /proc 을 읽는다."""
+    if host.WINDOWS:
+        return host.command_of(pid)
     if os.path.isdir("/proc/self"):
         try:
             with open("/proc/%d/cmdline" % pid, "rb") as f:

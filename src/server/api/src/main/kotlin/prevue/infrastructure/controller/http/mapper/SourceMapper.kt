@@ -11,13 +11,14 @@ import prevue.application.domain.model.SourceFile
 import prevue.infrastructure.json.string
 import prevue.infrastructure.json.strings
 import prevue.application.domain.model.Pointed
+import prevue.application.lang.slashed
 
 internal fun PreviewSpec.toJson(): Map<String, Any?> = mapOf(
     "fqn" to fqn, "previewId" to previewId, "params" to params, "file" to file?.location, "index" to index,
     "methodParams" to methodParams,
 )
 
-internal fun SourceFile.relTo(repoRoot: String): String = id.location.removePrefix("$repoRoot/")
+internal fun SourceFile.relTo(repoRoot: String): String = id.location.slashed().removePrefix("${repoRoot.slashed()}/")
 
 internal fun ComposableDefinition.toJson(repoRoot: String): Map<String, Any?> =
     mapOf("path" to file.id.location, "rel" to file.relTo(repoRoot), "module" to file.module)
