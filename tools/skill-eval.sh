@@ -12,7 +12,7 @@ mkdir -p "$P/.claude-plugin" "$P/bin" "$P/cli" "$P/fixtures" "$P/evals"
 # 스킬 자리는 설치본과 같게 매니페스트의 skills 경로로 가리킨다(D-138) — 기본 skills/ 스캔만으로 도는 평가는 그 경로를 안 본다
 SERVERS=""
 [ "$MCP" = on ] && SERVERS=',"mcpServers":{"prevue":{"command":"sh","args":["${CLAUDE_PLUGIN_ROOT}/bin/prevue-mcp"]}}'
-printf '{"name":"prevue","description":"Prevue 스킬 평가용 — 가짜 prevue","skills":"./skills/claude/"%s}\n' "$SERVERS" > "$P/.claude-plugin/plugin.json"
+printf '{"name":"prevue-win","description":"Prevue 스킬 평가용 — 가짜 prevue","skills":"./skills/claude/"%s}\n' "$SERVERS" > "$P/.claude-plugin/plugin.json"
 python3 tools/bake-client.py "$P"
 python3 -c 'import sys; sys.path.insert(0, "tools"); import skill_eval_common as c; c.install_fake(sys.argv[1])' "$P"
 SERVED=""
@@ -30,7 +30,7 @@ set +e
 claude plugin eval "$P" \
   --scaffold --trust-plugin --no-publish \
   --ablation none \
-  --allow-tools Bash Edit Write "mcp__plugin_prevue_prevue__*" $SERVED \
+  --allow-tools Bash Edit Write "mcp__plugin_prevue-win_prevue__*" $SERVED \
   --max-cost-usd "${PREVUE_EVAL_MAX_USD:-15}" \
   --keep-temp --json "$P/result.json" \
   "$@"

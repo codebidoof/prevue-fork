@@ -71,7 +71,7 @@ PROMPTS = {
 }
 EDITS = ("text", "padding", "recover", "body")
 OPENERS = ("create", "open", "recover")
-MCP = "mcp__plugin_prevue_prevue__"
+MCP = "mcp__plugin_prevue-win_prevue__"
 STAGES = ("request", "firstTool", "save", "built", "rendered", "shown", "agentImage")
 QUESTION = re.compile(r"[?？]\s*$", re.M)
 RELOAD = re.compile(r"reload \[.*?\]: ok=true detect=(\d+)ms wait=(\d+)ms compile=(\d+|null)ms .*saveToScreen=(\d+)ms")

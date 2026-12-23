@@ -1,18 +1,18 @@
 {
-  "name": "prevue",
+  "name": "prevue-win",
   "owner": {
-    "name": "Kakao Corp."
+    "name": "codebidoof"
   },
   "plugins": [
     {
-      "name": "prevue",
+      "name": "prevue-win",
       "source": {
         "source": "git-subdir",
-        "url": "https://github.com/kakao/prevue.git",
+        "url": "https://github.com/codebidoof/prevue-fork.git",
         "path": "plugin",
         "ref": "main"
       },
-      "description": "Opens Jetpack Compose @Previews in the browser without Android Studio, and lets your agent read the spot you point at on screen as a file and line.",
+      "description": "Unofficial Windows fork of kakao/prevue. Opens Jetpack Compose @Previews in the browser without Android Studio, and lets your agent read the spot you point at on screen as a file and line.",
       "category": "Developer Tools"
     }
   ]

@@ -101,7 +101,7 @@ gh pr create --base main --head develop --title "0.11.0 릴리즈" --body "<본�
 
 ```sh
 H=$(gh pr view <N> --json headRefOid -q .headRefOid)     # 평가할 커밋 — 로컬 HEAD 와 같아야 한다(아니면 2단계부터)
-R=kakao/prevue
+R=codebidoof/prevue-fork
 st() { gh api repos/$R/statuses/$H -f context="스킬 평가" -f state="$1" -f description="$2"; }
 st pending "Claude · Codex 평가 중"
 sh tools/skill-eval.sh --mcp on; sh tools/skill-eval.sh --mcp off      # Claude — tests/evals/cases, 도구 길과 셸 대비책 길

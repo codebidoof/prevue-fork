@@ -6,6 +6,8 @@
 
 <p align="center">Save, and it redraws in the browser in a second.<br>Your agent sees the same screen.</p>
 
+<p align="center">An unofficial Windows fork of <a href="https://github.com/kakao/prevue">kakao/prevue</a>, modified and maintained separately by codebidoof. Not affiliated with Kakao Corp.</p>
+
 <p align="center"><b>English</b> | <a href="README.ko.md">한국어</a></p>
 
 <div align="center">
@@ -127,7 +129,7 @@ With Prevue, every worktree gets its own lightweight server.
 
 ### Requirements
 
-- **macOS** with the Command Line Tools (`python3`) — if they're missing, the agent opens the installer for you.
+- **Windows 11** with [Python 3](https://www.python.org/downloads/) (`python` on `PATH`) and [Git for Windows](https://git-scm.com/download/win). Only Claude Code has been tried; the lines about macOS below come from the original project.
 - **Java** — with Android Studio Ladybug (2024.2) or newer installed, there's nothing to set up, even if your project uses JDK 17.
   - Older Android Studio releases bring Java 17, which the preview server can't run on.
   - Without Android Studio, install JDK 21 or later. `brew install openjdk@25` needs no sudo, and Prevue finds it there (or under `Library/Java/JavaVirtualMachines` or SDKMAN) by itself. 25 or later starts about a second faster.
@@ -139,15 +141,15 @@ With Prevue, every worktree gets its own lightweight server.
 
 ```sh
 # Claude Code
-claude plugin marketplace add https://github.com/kakao/prevue.git
-claude plugin install prevue@prevue
+claude plugin marketplace add https://github.com/codebidoof/prevue-fork.git
+claude plugin install prevue-win@prevue-win
 
 # Codex
-codex plugin marketplace add https://github.com/kakao/prevue.git
-codex plugin add prevue@prevue
+codex plugin marketplace add https://github.com/codebidoof/prevue-fork.git
+codex plugin add prevue-win@prevue-win
 ```
 
-Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code and `$prevue:prevue` in Codex.
+Then tell your agent the file name. Calling the skill directly is more reliable: `/prevue` in Claude Code and `$prevue-win:prevue` in Codex.
 
 ```
 Show the Previews in ForYouScreen.kt
@@ -177,16 +179,16 @@ Refresh the marketplace info first, then update the plugin. If you skip this ste
 
 ```sh
 # Claude Code — takes effect after a restart or /reload-plugins
-claude plugin marketplace update prevue
-claude plugin update prevue@prevue
+claude plugin marketplace update prevue-win
+claude plugin update prevue-win@prevue-win
 
 # Codex — there is no update, so run add again
 codex plugin marketplace upgrade
-codex plugin add prevue@prevue
+codex plugin add prevue-win@prevue-win
 ```
 
 Changes are in [CHANGELOG.md](CHANGELOG.md).
-If you get stuck, ask your agent to read `prevue log`. If that doesn't help, [let us know in an issue](https://github.com/kakao/prevue/issues/new?template=not-working.yml).
+If you get stuck, ask your agent to read `prevue log`. If that doesn't help, [let us know in an issue](https://github.com/codebidoof/prevue-fork/issues).
 
 ## Supported
 

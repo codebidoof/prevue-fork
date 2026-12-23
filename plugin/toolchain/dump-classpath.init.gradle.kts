@@ -417,14 +417,14 @@ fun registerDump(p: Project, targetPath: String, variant: String, outPath: Strin
         doLast {
             fun norm(d: String) = File(d).toPath().normalize().toString()
             val pathByDir = moduleDirs.entries.associate { (path, dir) -> norm(dir) to path }
-            val root = norm(repoRoot) + "/"
+            val root = norm(repoRoot) + File.separator
             // 그래프를 걷다 실패해도 덤프를 멈추지 않는다 — 변형 이름으로 짐작하던 예전 길로 간다. KMP 모듈이 없으면 걷지 않는다
             val pickedByDir = (if (kmpRootsByDir.isEmpty()) null else runCatching { resolvedRoot?.orNull?.let(::pickedLibraryVariants) }.getOrNull())
                 .orEmpty().mapNotNull { (tp, picked) -> kmpDirByTreePath[tp]?.let { norm(it) to picked } }.toMap()
             val kmpSourceRoots = kmpRootsByDir.mapNotNull { (at, roots) ->
                 val dir = norm(at)
                 val key = pathByDir[dir] ?: dir.takeIf { it.startsWith(root) }
-                    ?.let { ":" + it.removePrefix(root).replace('/', ':') } ?: return@mapNotNull null
+                    ?.let { ":" + it.removePrefix(root).replace(File.separatorChar, ':') } ?: return@mapNotNull null
                 roots.apply(variant, pickedByDir[dir])?.let { key to it }
             }.toMap()
             // 리소스 디렉터리만 아직 경로로 훑는다. 클래스와 R 은 위에서 태스크에게 물었다.

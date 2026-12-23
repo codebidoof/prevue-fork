@@ -6,10 +6,11 @@ import sys
 import threading
 import time
 
-if __package__:
-    from launcher.server_records import signal0
-else:
-    from server_records import signal0
+if not __package__:
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from launcher import host
+from launcher.server_records import signal0
 
 FRESH = 10
 HANDOFF = 600
@@ -94,9 +95,9 @@ def start(record, log, runs, command, root, file, argv, home):
     else:
         return answer("Preparing", read(record) or {"command": command}, file, False), 1
     try:
-        with open(log, "w") as out:
+        with open(log, "w", encoding="utf-8") as out:
             runner = subprocess.Popen([sys.executable, os.path.abspath(__file__), "run", record, log, runs, command, "--", *argv],
-                                      stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+                                      stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, **host.own_group())
     except OSError as error:
         os.close(fd)
         drop(record)
@@ -148,7 +149,7 @@ def run(record, log, runs, command, argv):
         if not why and time.time() - t0 > cap:
             why.append("TimedOut")
             try:
-                os.killpg(os.getpgrp(), signal.SIGTERM)
+                host.end_group(child.pid if host.WINDOWS else os.getpgrp())
             except OSError:
                 pass
         time.sleep(0.2)
@@ -225,7 +226,7 @@ def stop(records, root="", home="", shared=""):
         pid = d.get("pid")
         if isinstance(pid, int) and pid > 0:
             try:
-                os.killpg(pid, signal.SIGTERM)
+                host.end_group(pid)
             except OSError:
                 pass
             pids.append((record, pid))
@@ -236,7 +237,7 @@ def stop(records, root="", home="", shared=""):
         time.sleep(0.2)
     for record, pid in pids:
         try:
-            os.killpg(pid, signal.SIGKILL)
+            host.end_group(pid, hard=True)
         except OSError:
             pass
         drop(record)
@@ -253,4 +254,5 @@ def wait(seconds, records):
 
 
 if __name__ == "__main__":
+    host.utf8_stdio()
     sys.exit(run(*sys.argv[2:6], sys.argv[7:]))

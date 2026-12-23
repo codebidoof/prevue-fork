@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[1]))
 
 from launcher.call import Call
+from launcher.host import utf8_stdio
 from launcher.lifecycle import NO_FREE_SEAT, Launcher
 from launcher.prevue_result import envelope
 from launcher.seats import key_of, start_paths, target_of
@@ -40,6 +41,7 @@ def interrupted(_signal, _frame):
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     signal.signal(signal.SIGTERM, interrupted)
     try:
         sys.exit(main(json.loads(sys.argv[1])))

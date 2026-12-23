@@ -1004,8 +1004,8 @@ class Own(unittest.TestCase):
     def test_내_체크아웃의_서버만(self):
         self.assertEqual(P.own([self.MINE, self.OTHER, self.OLD], "/w/a"), [self.MINE])
 
-    CLAUDE = "/h/.claude/plugins/cache/prevue/prevue/"
-    CODEX = "/h/.codex/plugins/cache/prevue/prevue/"
+    CLAUDE = "/h/.claude/plugins/cache/prevue-win/prevue-win/"
+    CODEX = "/h/.codex/plugins/cache/prevue-win/prevue-win/"
 
     def line(self, port, root):
         return "%d\t%s" % (port, json.dumps({"module": ":app", "root": root}))

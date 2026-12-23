@@ -10,7 +10,7 @@ import shutil
 import stat
 import sys
 
-MCP_PREFIXES = ("mcp__plugin_prevue_prevue__", "prevue/", "prevue_prevue/")
+MCP_PREFIXES = ("mcp__plugin_prevue-win_prevue__", "prevue/", "prevue_prevue/")
 PREVUE_SHELL = re.compile(r"(?:^|[\s/;&|(\"'])prevue\s+(-{0,2}[a-z][\w-]*)")
 SKILL_FILE = re.compile(r"/skills/(?:\w+/)?prevue[\w-]*/|/cli/help/|SKILL\.md|/cli\.md")
 READ_CMD = re.compile(r"(?:^|[\s;&|(\"'])(cat|sed|head|tail|nl|less|rg|grep|ls|find|wc|awk)\s")
