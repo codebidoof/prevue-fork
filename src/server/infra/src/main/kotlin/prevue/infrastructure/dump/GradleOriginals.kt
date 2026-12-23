@@ -4,6 +4,7 @@ import java.io.File
 import java.util.zip.ZipFile
 import prevue.infrastructure.source.isUnder
 import prevue.application.lang.runCatchingCancellable
+import prevue.application.lang.slashed
 
 internal class GradleOriginals(private val files2: File, private val outDir: File) {
 
@@ -45,7 +46,8 @@ internal class GradleOriginals(private val files2: File, private val outDir: Fil
     }
 
     companion object {
-        fun coordinate(path: String): Pair<String, String>? {
+        fun coordinate(location: String): Pair<String, String>? {
+            val path = location.slashed()
             val name = if (path.endsWith("/jars/classes.jar")) path.substringBefore("/jars/classes.jar").substringAfterLast('/')
             else path.substringAfterLast('/').removeSuffix(".jar").removeSuffix("-runtime").removeSuffix("-api")
             val m = Regex("^(.+?)-(\\d[^/]*)$").find(name) ?: return null

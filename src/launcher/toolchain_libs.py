@@ -14,6 +14,8 @@ import os
 import re
 import subprocess
 
+from launcher import host
+
 LIB = re.compile(r"^lib-[0-9a-f]+$")
 ENV_SPOTS = ("server/prevue-env", "daemon/daemon/build/prevue-env", "plugin/build/prevue-env", "build/prevue-env")
 # 외부: Claude Code 는 판올림하면 옛 판 폴더에 이 파일을 남기고 나중에 지운다 — 깔린 판이 아니다.
@@ -22,12 +24,17 @@ ENV_LIB = re.compile(r'^PREVUE_LIB="(.*)"\s*$', re.M)
 
 
 def size_mb(path):
+    if host.WINDOWS:
+        files = [path] if os.path.isfile(path) else [os.path.join(top, name) for top, _, names in os.walk(path) for name in names]
+        return round(sum(os.path.getsize(name) for name in files if os.path.isfile(name)) / 1024 / 1024)
     out = subprocess.run(["du", "-sk", path], capture_output=True, text=True).stdout.split()
     return round(int(out[0]) / 1024) if out else None
 
 
 def running_cmdlines():
     """떠 있는 프로세스의 명령줄. 못 읽으면 None."""
+    if host.WINDOWS:
+        return host.running_cmdlines()
     try:
         p = subprocess.run(["ps", "-A", "-ww", "-o", "command="], capture_output=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
@@ -81,8 +88,8 @@ def copies(toolchain, own, installed, cmdlines):
             used.append("this plugin")
         if real in installed:
             used.append("installed plugin")
-        marks = {path + "/", real + "/"}
-        if cmdlines is not None and any(m in c for c in cmdlines for m in marks):
+        marks = {host.slashed(path) + "/", host.slashed(real) + "/"}
+        if cmdlines is not None and any(m in host.slashed(c) for c in cmdlines for m in marks):
             used.append("running server")
         out.append({"path": path, "mb": size_mb(path), "usedBy": used, "deletable": cmdlines is not None and not used})
     return out

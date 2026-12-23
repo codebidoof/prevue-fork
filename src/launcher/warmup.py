@@ -8,6 +8,7 @@ import tempfile
 import time
 
 from launcher import prevue_plan as plan
+from launcher.host import gradlew_of
 from launcher.locations import DUMP_INIT
 from launcher.runtime import NO_GRADLEW, ResultError, err, fail
 from launcher.seats import absolute, repo_key, repo_root
@@ -57,11 +58,12 @@ class Warmup:
             Path(output).parent.mkdir(parents=True, exist_ok=True)
             props += [f"-Dprevue.project.{i}={module}", f"-Dprevue.variant.{i}={variant}", f"-Dprevue.out.{i}={output}"]
             tasks.append(f"{module}:prevueDumpClasspath")
-        with tempfile.NamedTemporaryFile() as timing, tempfile.NamedTemporaryFile() as log:
+        with tempfile.TemporaryDirectory(prefix="prevue-warmup-") as scratch, open(os.path.join(scratch, "gradle.log"), "wb") as log:
+            timing = os.path.join(scratch, "timing.json")
             start = now_ms()
             try:
                 code = subprocess.run(
-                    ["./gradlew", "--init-script", str(DUMP_INIT), *props, f"-Dprevue.timing={timing.name}",
+                    [gradlew_of(self.repo), "--init-script", str(DUMP_INIT), *props, f"-Dprevue.timing={timing}",
                      *tasks, "--no-configuration-cache", "-Dorg.gradle.isolated-projects=false", "-q"],
                     cwd=self.repo, env=dict(os.environ, JAVA_HOME=self.java or os.environ.get("JAVA_HOME", "")),
                     stdout=log, stderr=log).returncode
@@ -69,9 +71,9 @@ class Warmup:
                 code = 127 if cause.errno == errno.ENOENT else 126
                 log.write((str(cause) + "\n").encode())
                 log.flush()
-            elapsed = plan.gradle_run(timing.name, start, now_ms(), code, str(self.runs), self.java,
+            elapsed = plan.gradle_run(timing, start, now_ms(), code, str(self.runs), self.java,
                                       ["|".join(t) for t in targets], log.name, self.repo)
-            output = Path(log.name).read_text(errors="replace")
+            output = Path(log.name).read_text(encoding="utf-8", errors="replace")
         self.calls += 1
         self.ms += elapsed
         if code and plan.jdk_error(output):
@@ -152,7 +154,7 @@ class Warmup:
         resources = self.take_dumps()
         if self.java:
             self.runs.parent.mkdir(parents=True, exist_ok=True)
-            self.runs.with_name("gradle-jdk").write_text(self.java + "\n")
+            self.runs.with_name("gradle-jdk").write_text(self.java + "\n", encoding="utf-8")
         existing = self.launcher.seats.any_repo_servers(repo_key(self.repo))
         stop, others = plan.warmup_servers(existing, self.module, self.variant, str(self.launcher.root))
         for output in filter(None, (self.out, resources)):

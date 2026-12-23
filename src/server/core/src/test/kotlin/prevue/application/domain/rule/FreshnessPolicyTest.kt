@@ -38,6 +38,13 @@ class FreshnessPolicyTest {
         assertFalse(FreshnessPolicy.duplicateIn(setOf("/r/other/Card.kt"), msg))
     }
 
+    @Test fun `드라이브 글자로 시작하는 경로에서도 오류가 난 파일을 찾는다`() {
+        val msg = "C:/r/app/Half.kt:3:9: error: unresolved reference 'x'.\nC:/r/app/Twin.kt:1:1: error: redeclaration: Twin\n"
+        assertEquals(setOf("C:/r/app/Half.kt"), FreshnessPolicy.blamed(listOf("C:/r/app/Half.kt", "C:/r/app/Screen.kt"), msg))
+        assertTrue(FreshnessPolicy.duplicateIn(setOf("C:/r/app/Twin.kt"), msg))
+        assertFalse(FreshnessPolicy.duplicateIn(setOf("C:/r/app/Half.kt"), msg))
+    }
+
     @Test fun `이름이 같아도 컴파일러가 겹친다고 하지 않으면 겹친 것이 아니다`() {
         assertFalse(FreshnessPolicy.duplicateIn(setOf("/r/common/Platform.kt"), "/r/common/Platform.kt:3:9: error: unresolved reference 'x'.\n"))
         assertFalse(FreshnessPolicy.duplicateIn(setOf("/r/common/Platform.kt"), ""))

@@ -11,6 +11,7 @@ import time
 
 from launcher.jdk_rule import ROOT_BUILD_FILES, build_fingerprint, jdk_error
 from launcher import prevue_background as background
+from launcher.host import key_of_path, slashed
 from launcher.locations import HELP
 
 # 덤프 규약 번호. 덤프에 적히는 경로 규칙이 바뀌면 여기와 init 스크립트를 함께 올린다.
@@ -33,7 +34,7 @@ VARIANT_DIRS = ("compile_symbol_list javac runtime_library_classes_jar runtime_l
 
 def repo_key(repo):
     """저장소 루트 → ~/.prevue/projects 아래의 키. bash repo_key 와 같은 문자열이다."""
-    return repo.lstrip("/").replace("/", "_")
+    return key_of_path(repo)
 
 
 _layouts = {}
@@ -69,11 +70,11 @@ def module_of(repo, path):
     d = os.path.abspath(path)
     if not os.path.isdir(d):
         d = os.path.dirname(d)
-    while d != "/" and d != repo:
+    while d != os.path.dirname(d) and d != repo:
         if d in by_dir:
             return by_dir[d]
         if os.path.isfile(os.path.join(d, "build.gradle.kts")) or os.path.isfile(os.path.join(d, "build.gradle")):
-            return ":" + os.path.relpath(d, repo).replace("/", ":")
+            return ":" + os.path.relpath(d, repo).replace(os.sep, ":")
         d = os.path.dirname(d)
     return None
 
@@ -265,7 +266,7 @@ def dump_why(path):
     mod = d.get("project", "").strip(":").replace(":", "/")
     at = (d.get("moduleDirs") or {}).get(d.get("project"))
     own = [q for q in d.get("projectClassPath", [])
-           if (q.startswith(at + "/build/") if at else "/%s/build/" % mod in q)] or d.get("projectClassPath", [])
+           if (slashed(q).startswith(slashed(at) + "/build/") if at else "/%s/build/" % mod in slashed(q))] or d.get("projectClassPath", [])
     if own and not any(os.path.exists(q) for q in own):
         return "the outputs it points to are gone — if you cleaned, run setup again"
     changed = build_files_changed(path, d)
@@ -276,7 +277,7 @@ def dump_why(path):
 
 def build_files(repo, module):
     """저장소 상대 경로 목록. 없는 파일도 싣는다 — 새로 생긴 것도 바뀐 것이다."""
-    mod = os.path.relpath(module_dir(repo, module), repo) if module.strip(":") else ""
+    mod = slashed(os.path.relpath(module_dir(repo, module), repo)) if module.strip(":") else ""
     own = [mod + "/build.gradle.kts", mod + "/build.gradle"] if mod else []   # 루트 프로젝트(":")는 루트 파일이 곧 제 것이다
     return own + list(ROOT_BUILD_FILES)
 
@@ -318,7 +319,7 @@ def build_files_changed(path, d):
         repo = d["repo"]
         return [rel for rel in build_files(repo, module) if _digest(os.path.join(repo, rel)) != marks.get(rel)]
     mark = "/%s/build/" % module.strip(":").replace(":", "/")
-    roots = [q[:q.index(mark)] for q in d.get("projectClassPath", []) if mark in q]
+    roots = [q[:q.index(mark)] for q in map(slashed, d.get("projectClassPath", [])) if mark in q]
     if not roots:
         return []
     repo, at = roots[0], os.path.getmtime(path)
@@ -356,8 +357,8 @@ def _app_holds(projects_dir, module):
         app = d.get("project")
         if app:
             at = (d.get("moduleDirs") or {}).get(module)
-            holds[app] = holds.get(app, False) or any(q.startswith(at + "/build/") if at else seg in q
-                                                      for q in d.get("projectClassPath", []))
+            holds[app] = holds.get(app, False) or any(q.startswith(slashed(at) + "/build/") if at else seg in q
+                                                      for q in map(slashed, d.get("projectClassPath", [])))
     return holds
 
 
@@ -371,8 +372,8 @@ def dump_hosts(path, repo, module):
     except Exception:
         return False
     d = module_dir(repo, module)
-    pres = {d + "/build/", os.path.realpath(d) + "/build/"}
-    return any(any(q.startswith(p) for p in pres) and os.path.exists(q) for q in cp)
+    pres = {slashed(d) + "/build/", slashed(os.path.realpath(d)) + "/build/"}
+    return any(any(slashed(q).startswith(p) for p in pres) and os.path.exists(q) for q in cp)
 
 
 def remembered(projects_dir, module):
@@ -721,10 +722,10 @@ def release_of(root):
     agy 는 판 없는 폴더(~/.gemini/config/plugins/<폴더>)에 깔고 마켓플레이스 설치에만 installed_version.json 을 남긴다 —
     로컬 폴더에서 깐 것은 개발본일 수 있어 경로로만 같다."""
     real = os.path.realpath(root)
-    m = re.search(r"/plugins/cache/prevue/prevue/([^/]+)$", real)
+    m = re.search(r"/plugins/cache/prevue/prevue/([^/]+)$", slashed(real))
     if m:
         return m.group(1)
-    if not re.search(r"/\.gemini/config/plugins/[^/]+$", real):
+    if not re.search(r"/\.gemini/config/plugins/[^/]+$", slashed(real)):
         return None
     try:
         with open(os.path.join(real, "installed_version.json"), encoding="utf-8") as f:

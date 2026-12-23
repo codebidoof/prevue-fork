@@ -1,11 +1,12 @@
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import time
+import zlib
 
 from launcher.jdk_find import version
 from launcher.seats import read
+from launcher.server_records import command_of
 
 
 def mtime(path):
@@ -16,7 +17,7 @@ def mtime(path):
 
 
 def checksum(data):
-    return subprocess.run(["cksum"], input=data, stdout=subprocess.PIPE, check=True).stdout.split()[0].decode()
+    return str(zlib.crc32(data))
 
 
 def archive_log(log):
@@ -44,8 +45,7 @@ def cache_args(java, args, directory):
         directory.mkdir(parents=True, exist_ok=True)
     except OSError:
         return [], None, None
-    release_sum = subprocess.run(["cksum"], input=(Path(java) / "release").read_bytes(),
-                                 stdout=subprocess.PIPE, check=True).stdout
+    release_sum = checksum((Path(java) / "release").read_bytes()).encode()
     key = checksum(os.fsencode("\n".join([java, *args]) + "\n") + release_sum)
     cache = directory / f"{key}.aot"
     output = cache.with_suffix(".aot.tmp")
@@ -54,10 +54,7 @@ def cache_args(java, args, directory):
     if lock.is_dir():
         pid = read(lock / "pid").strip()
         if pid and pid.isdecimal():
-            try:
-                cmd = subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True).stdout
-            except OSError:
-                cmd = ""
+            cmd = command_of(int(pid)) or ""
             if f"-XX:AOTCacheOutput={output}" not in cmd:
                 try:
                     started = int(read(lock / "started").strip() or 0)

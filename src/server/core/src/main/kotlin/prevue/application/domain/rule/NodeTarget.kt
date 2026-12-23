@@ -5,12 +5,8 @@ import prevue.application.domain.model.LazyList
 import prevue.application.domain.model.LiveTree
 import prevue.application.domain.model.Numbered
 import prevue.application.domain.model.ViewNode
+import prevue.application.lang.slashed
 
-/**
- * D-69. 트리 노드의 `파일:라인[#N]`으로 겨냥한다. 같은 줄은 목록 아이템마다 여럿이고(ForYouScreen 폰 카드의 프로젝트 소스 53줄 중 34줄),
- * 한 줄에 겹친 노드(Button > Row > Text)도 있다 — 겹친 것은 바깥 하나로 묶고, 여럿이면 고르지 않고 후보를 돌려준다(첫째를 조용히 누르면
- * 그럴듯한 다른 화면이 나온다). 번호는 읽는 순서(위 → 아래, 왼 → 오른)다.
- */
 object NodeTarget {
     data class Spec(val file: String, val line: Int, val nth: Int?) {
         override fun toString() = "$file:$line" + (nth?.let { "#$it" } ?: "")
@@ -18,11 +14,9 @@ object NodeTarget {
 
     sealed interface Pick {
         data class Hit(val node: ViewNode, val index: Int, val of: Int) : Pick
-        /** 여럿인데 번호가 없다 — 고르게 한다. */
         data class Choose(
             val candidates: List<ViewNode>, val numbered: List<Numbered> = inReadingOrder(candidates), val mixedLists: Boolean = false, val total: Int? = null,
         ) : Pick
-        /** 번호가 후보 수를 넘는다. */
         data class NoSuch(
             val nth: Int, val candidates: List<ViewNode>, val numbered: List<Numbered> = inReadingOrder(candidates), val total: Int? = null,
         ) : Pick
@@ -32,19 +26,14 @@ object NodeTarget {
 
     private val AT = Regex("""^(.+):(\d+)(?:#(\d+))?$""")
 
-    /** `파일:라인[#N]`. 파일은 경로든 이름이든 베이스네임으로 맞춘다 — 트리는 베이스네임만 갖는다. */
     fun parse(at: String): Spec? {
         val m = AT.matchEntire(at.trim()) ?: return null
         val line = m.groupValues[2].toIntOrNull() ?: return null
         val nth = m.groupValues[3].takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: return null }
         if (nth != null && nth < 1) return null
-        return Spec(m.groupValues[1].substringAfterLast('/'), line, nth)
+        return Spec(m.groupValues[1].slashed().substringAfterLast('/'), line, nth)
     }
 
-    /**
-     * 그 줄의 노드 — 박스가 빈 것(`remember` 등)은 빼고, 겹친 것은 바깥 하나, 읽는 순서. 이름 있는 노드가 있으면 이름 없는 것은 뺀다 —
-     * 람다 그룹이 엉뚱한 줄로 잡혀 이웃 줄의 노드를 감싼다(실측: `repeat { Text }` 다음 줄의 `Button` 자리에 그 Text들을 감싼 이름 없는 노드).
-     */
     fun candidates(nodes: List<ViewNode>, spec: Spec): List<ViewNode> {
         val all = nodes.filter { it.file == spec.file && it.line == spec.line && it.right > it.left && it.bottom > it.top }
         val hit = all.filter { it.name.isNotEmpty() }.ifEmpty { all }.distinctBy { it.sameBox }

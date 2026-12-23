@@ -6,8 +6,10 @@ import re
 import subprocess
 
 from launcher import prevue_plan as plan, server_records
+from launcher.host import SEPARATORS, key_of_path, nobody_listens, slashed, with_drive
 
 PORT_SPAN = 100
+REFUSED = 7
 
 
 def read(path):
@@ -26,6 +28,8 @@ def object_of(raw):
 
 
 def request(port, path, timeout, body=None, fail=False, run=subprocess.run):
+    if nobody_listens(port):
+        return "", "", REFUSED
     command = ["curl", "-sS", "-m", str(timeout), "-w", "\n%{http_code}"]
     if fail:
         command.append("-f")
@@ -38,7 +42,7 @@ def request(port, path, timeout, body=None, fail=False, run=subprocess.run):
 
 
 def repo_key(path):
-    return str(path).replace("/", "_").removeprefix("_")
+    return key_of_path(path)
 
 
 def working_directory():
@@ -57,10 +61,10 @@ def absolute(path, existing=True):
     if not os.path.isabs(path):
         path = os.path.join(working_directory(), path)
     if len(path) > 1:
-        path = path.rstrip("/") or "/"
+        path = with_drive(path.rstrip("/") or "/")
     if existing and os.path.isdir(path):
         return os.path.abspath(path)
-    parent, name = os.path.split(path.rstrip("/"))
+    parent, name = os.path.split(path.rstrip(SEPARATORS))
     if not os.path.isdir(parent or "."):
         return None
     return os.path.join(os.path.abspath(parent or "."), name)
@@ -81,7 +85,7 @@ def repo_root(path):
 
 def key_of_status(raw):
     overlay = object_of(raw).get("overlay")
-    match = re.search(r"/\.prevue/projects/([^/]+)/", overlay) if isinstance(overlay, str) else None
+    match = re.search(r"/\.prevue/projects/([^/]+)/", slashed(overlay)) if isinstance(overlay, str) else None
     return match[1] if match else ""
 
 
@@ -89,7 +93,7 @@ def key_of(paths):
     for path in paths:
         if not os.path.exists(path):
             continue
-        dump = re.search(r"/\.prevue/projects/([^/]+)/", path)
+        dump = re.search(r"/\.prevue/projects/([^/]+)/", slashed(path))
         if dump:
             return dump[1]
         root = repo_root(path)
@@ -102,7 +106,7 @@ def target_of(paths):
     for path in paths:
         if not os.path.isfile(path):
             continue
-        if "/.prevue/projects/" in path and path.endswith(".json"):
+        if "/.prevue/projects/" in slashed(path) and path.endswith(".json"):
             value = object_of(read(Path(path)))
             if value:
                 return value.get("project", ""), value.get("variant", "")

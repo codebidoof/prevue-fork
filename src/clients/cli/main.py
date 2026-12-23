@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(os.path.abspath(__file__)).parents[2]))
 from clients.cli.next_line import drawn
 from clients.sdk import commands
 from clients.sdk.contract import COMMANDS, LANGUAGE, Refusal, UsageError, parse as parse_arguments
+from launcher.host import utf8_stdio
 from launcher.locations import HELP
 from launcher.seats import working_directory
 
@@ -99,4 +100,5 @@ def main(args):
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     sys.exit(main(sys.argv[1:]))

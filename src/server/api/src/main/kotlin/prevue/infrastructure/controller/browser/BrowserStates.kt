@@ -28,6 +28,7 @@ import prevue.application.domain.model.Status
 import prevue.application.domain.model.TabView
 import prevue.application.domain.model.Vacancy
 import prevue.application.domain.model.Work
+import prevue.application.lang.slashed
 
 internal object BrowserStates {
     fun build(now: Status, side: ViewerSide, version: Long, zone: ZoneId = ZoneId.systemDefault()): BrowserState {
@@ -94,7 +95,7 @@ internal object BrowserStates {
     private fun header(now: Status, side: ViewerSide, fileName: String?, focusId: String?): Header {
         val title = fileName ?: focusId?.let { "$it-0" } ?: "Prevue"
         val repo = now.module.repo
-        val leaf = repo.trimEnd('/').substringAfterLast('/')
+        val leaf = repo.slashed().trimEnd('/').substringAfterLast('/')
         return Header(
             title = title,
             tabTitle = "$leaf · $title",
@@ -132,7 +133,7 @@ internal object BrowserStates {
     }
 
     private fun staleRows(stale: Map<String, StaleReason>): List<StaleRow> = stale.values.map { d ->
-        val names = d.files.map { it.substringAfterLast('/') }.distinct().joinToString(", ")
+        val names = d.files.map { it.slashed().substringAfterLast('/') }.distinct().joinToString(", ")
         StaleRow(phrase("stale.head", "what" to d.what), listOfNotNull(Verbatim(names), d.message, d.remedy).filter { it !is Verbatim || it.text.isNotBlank() })
     }
 
@@ -183,7 +184,7 @@ internal object BrowserStates {
                 key = t.key, name = base(t),
                 dim = "",
                 module = t.module.takeIf { (twins[base(t)] ?: 0) > 1 && it.isNotBlank() }?.removePrefix(":"),
-                title = t.file.id.location.removePrefix(repo.trimEnd('/') + "/"),
+                title = t.file.id.location.slashed().removePrefix(repo.slashed().trimEnd('/') + "/"),
                 active = t.active, stale = t.stale, sourceSet = t.sourceSet,
             )
         }
