@@ -1,9 +1,9 @@
 {
-  "name": "prevue",
+  "name": "prevue-win",
   "version": "0.27.0",
-  "description": "Opens Jetpack Compose @Previews in the browser without Android Studio, and lets your agent read the spot you point at on screen as a file and line.",
+  "description": "Unofficial Windows fork of kakao/prevue. Opens Jetpack Compose @Previews in the browser without Android Studio, and lets your agent read the spot you point at on screen as a file and line.",
   "author": {
-    "name": "Origogi"
+    "name": "codebidoof"
   },
   "license": "Apache-2.0",
   "keywords": [
@@ -15,10 +15,10 @@
   ],
   "skills": "./skills/codex/",
   "interface": {
-    "displayName": "Prevue",
+    "displayName": "Prevue for Windows",
     "shortDescription": "See Compose Previews without Android Studio and point at the screen",
     "longDescription": "Renders Jetpack Compose @Previews with headless layoutlib and opens them in the browser. Saving redraws them in about a second, and your agent reads the node you click in a Preview as a file and line.",
-    "developerName": "Kakao Corp.",
+    "developerName": "codebidoof",
     "category": "Developer Tools",
     "capabilities": [
       "Interactive",

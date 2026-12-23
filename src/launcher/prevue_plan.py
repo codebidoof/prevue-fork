@@ -722,7 +722,7 @@ def release_of(root):
     agy 는 판 없는 폴더(~/.gemini/config/plugins/<폴더>)에 깔고 마켓플레이스 설치에만 installed_version.json 을 남긴다 —
     로컬 폴더에서 깐 것은 개발본일 수 있어 경로로만 같다."""
     real = os.path.realpath(root)
-    m = re.search(r"/plugins/cache/prevue/prevue/([^/]+)$", slashed(real))
+    m = re.search(r"/plugins/cache/prevue-win/prevue-win/([^/]+)$", slashed(real))
     if m:
         return m.group(1)
     if not re.search(r"/\.gemini/config/plugins/[^/]+$", slashed(real)):

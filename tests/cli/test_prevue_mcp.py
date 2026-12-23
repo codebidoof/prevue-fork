@@ -455,17 +455,17 @@ class ManifestTest(unittest.TestCase):
             return json.load(stream)
 
     def test_every_agent_carries_the_prevue_server(self):
-        script = "bin/prevue-mcp"
+        script = "cli/clients/mcp/prevue_mcp.py"
         claude = self.load(".claude-plugin", "plugin.json")["mcpServers"]["prevue"]
-        self.assertEqual((claude["command"], claude["args"]), ("sh", ["${CLAUDE_PLUGIN_ROOT}/" + script]))
+        self.assertEqual((claude["command"], claude["args"]), ("python", ["${CLAUDE_PLUGIN_ROOT}/" + script]))
         codex_file = self.load(".codex-plugin", "plugin.json")["mcpServers"]
         codex = self.load(codex_file)["mcpServers"]["prevue"]
-        self.assertEqual((codex["command"], codex["args"], codex["cwd"]), ("sh", ["./" + script], "."))
+        self.assertEqual((codex["command"], codex["args"], codex["cwd"]), ("python", ["./" + script], "."))
         self.assertTrue({"ANDROID_HOME", "ANDROID_SDK_ROOT", "JAVA_HOME", "PREVUE_JDK", "PREVUE_HOME", "GRADLE_USER_HOME",
                          "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"} <= set(codex["env_vars"]))
         agy = self.load("mcp_config.json")["mcpServers"]
         self.assertEqual(list(agy), ["prevue"])
-        self.assertEqual((agy["prevue"]["command"], agy["prevue"]["args"]), ("sh", ["./" + script]))
+        self.assertEqual((agy["prevue"]["command"], agy["prevue"]["args"]), ("python", ["./" + script]))
 
     def test_launcher_starts_the_server_or_stops_without_python(self):
         launcher = str(CLI.with_name("prevue-mcp"))

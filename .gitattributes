@@ -8,3 +8,5 @@ plugin/NOTICE.md linguist-generated=true
 .agents/skills/** linguist-generated=true
 .agent/skills/** linguist-generated=true
 CLAUDE.md linguist-generated=true
+plugin/bin/** text eol=lf
+src/clients/cli/bin/** text eol=lf

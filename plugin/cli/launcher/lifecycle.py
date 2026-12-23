@@ -3,18 +3,18 @@ import os
 from pathlib import Path
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 import time
 
-from launcher import prevue_background as bg, prevue_plan as plan, prevue_prepare as prep, toolchain_libs
+from launcher import host, prevue_background as bg, prevue_plan as plan, prevue_prepare as prep, toolchain_libs
 from launcher.call import worker_argv
 from launcher.prevue_result import exit_code, placed
 from launcher.process import archive_log, cache_args, checksum, mtime
 from launcher.runtime import ResultError, Runtime, baked, blocked_at, err, fail, toolchain
 from launcher.seats import absolute, key_of_status, object_of, read, repo_key, repo_root, start_paths, target_of
+from launcher.server_records import signal0
 from launcher.warmup import Warmup
 
 NO_FREE_SEAT = "No free seat — all ten seats are held by other repositories. Give one with --port"
@@ -42,6 +42,8 @@ def server_flags(given):
 def open_viewer(url, disabled=False):
     if disabled or os.environ.get("CODEX_SANDBOX") == "seatbelt":
         return False
+    if host.WINDOWS:
+        return host.open_url(url)
     opener = shutil.which("open") or shutil.which("xdg-open")
     if opener:
         try:
@@ -52,11 +54,7 @@ def open_viewer(url, disabled=False):
 
 
 def pid_alive(pid):
-    try:
-        os.kill(pid, 0)
-        return True
-    except OSError:
-        return False
+    return signal0(pid) == "ok"
 
 
 def sandbox_response(command):
@@ -142,11 +140,11 @@ class Launcher(Runtime):
                                     env=dict(env, GRADLE_FLAGS=" ".join(opts)), stdout=sys.stderr)
             if result.returncode:
                 fail("Couldn't build this checkout's executable — the cause is in the output above", 1)
-        command = ["./gradlew", "-q", "syncToolchain", *opts]
+        command = [host.gradlew_of(self.dist / "toolchain"), "-q", "syncToolchain", *opts]
         try:
             result = subprocess.run(command, cwd=self.dist / "toolchain", env=env,
                                     stdout=subprocess.PIPE if offline else sys.stderr,
-                                    stderr=subprocess.STDOUT if offline else None, text=True)
+                                    stderr=subprocess.STDOUT if offline else None, encoding="utf-8", errors="replace")
         except OSError as cause:
             err(str(cause))
             fail("The toolchain download failed — the cause is in the Gradle output above", 1)
@@ -178,9 +176,13 @@ class Launcher(Runtime):
         return self.seats.directory / f"server-{port}.log"
 
     def log(self, given, port):
-        result = subprocess.run(["tail", "-n", str(given.get("lines", 40)), str(self.log_path(port))],
-                                stdout=subprocess.PIPE, text=True)
-        return result.stdout.rstrip("\n"), result.returncode
+        try:
+            lines = self.log_path(port).read_text(encoding="utf-8", errors="replace").rstrip("\n").split("\n")
+        except OSError as cause:
+            err(str(cause))
+            return "", 1
+        count = int(given.get("lines", 40))
+        return "\n".join(lines[-count:] if count > 0 else []).rstrip("\n"), 0
 
     def pid(self, port):
         raw = read(self.seats.directory / f"server-{port}.pid").strip()
@@ -200,9 +202,9 @@ class Launcher(Runtime):
         pid = self.pid(port)
         if pid is None or not self.seats.alive({port}):
             return True
-        for sig in (signal.SIGTERM, signal.SIGKILL):
+        for hard in (False, True):
             try:
-                os.kill(pid, sig)
+                host.end_process(pid, hard)
             except ProcessLookupError:
                 return True
             except OSError:
@@ -275,9 +277,9 @@ class Launcher(Runtime):
 
     def copy_jars(self, settings, port):
         cp = settings["PREVUE_CP"]
-        jar = Path(cp.split(":", 1)[0])
+        jar = Path(cp.split(os.pathsep, 1)[0])
         bridge = Path(settings["PREVUE_BRIDGE"])
-        checks = subprocess.run(["cksum", str(jar), str(bridge)], stdout=subprocess.PIPE, check=False).stdout
+        checks = "".join(f"{checksum(item.read_bytes())}\n" for item in (jar, bridge)).encode()
         stamps = f"{int(mtime(jar))}\n{int(mtime(bridge))}\n".encode()
         key = checksum(checks + stamps)
         directory = self.seats.directory
@@ -340,19 +342,20 @@ class Launcher(Runtime):
         jvm = [f"-Xmx{os.environ.get('PREVUE_HEAP') or '2g'}", "-XX:+UseG1GC", "-XX:MinHeapFreeRatio=10",
                "-XX:MaxHeapFreeRatio=30", "-XX:G1PeriodicGCInterval=30000", "-Djava.awt.headless=true",
                *[f"--add-opens={pkg}=ALL-UNNAMED" for pkg in ("java.base/java.lang", "java.base/java.util",
-                                                            "java.desktop/sun.awt.image", "java.base/java.nio")]]
+                                                            "java.desktop/sun.awt.image", "java.base/java.nio")],
+               *(["-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8"] if host.WINDOWS else [])]
         aot, cache, lock = cache_args(java, [*jvm, cp], self.home / "aot")
-        run = [str(Path(java) / "bin/java"), *jvm, *aot, "-cp", cp, "prevue.server.MainKt",
+        run = [host.java_of(java), *jvm, *aot, "-cp", cp, "prevue.server.MainKt",
                "--layoutlib", settings["PREVUE_LAYOUTLIB"], "--compiler", settings["PREVUE_COMPILER"],
                "--bridge", bridge, "--viewer", settings["PREVUE_VIEWER"], *server_flags(given), "--port", port, "--root", str(self.root)]
         pid_file = directory / f"server-{port}.pid"
         env = dict(os.environ, PREVUE_PID_FILE=str(pid_file))
         log = self.log_path(port)
         archive_log(log)
-        with log.open("w") as writer:
+        with log.open("w", encoding="utf-8") as writer:
             try:
                 process = subprocess.Popen(run, env=env, stdout=writer, stderr=subprocess.STDOUT,
-                                           stdin=subprocess.DEVNULL, start_new_session=True)
+                                           stdin=subprocess.DEVNULL, **host.own_group())
             except OSError as cause:
                 writer.write(str(cause) + "\n")
                 fail(f"The server didn't start — {cause}", 3, log=str(log))
@@ -406,10 +409,10 @@ class Launcher(Runtime):
             return raw, 0
         self.require_runtime()
         if module and key:
-            overlay = '/overlay/' + module.lstrip(":").replace(":", "_") + '"'
+            overlay = "/overlay/" + module.lstrip(":").replace(":", "_")
             for record in self.seats.repo_servers(key):
-                if overlay in record:
-                    previous = record.split("\t", 1)[0]
+                previous, _, status = record.partition("\t")
+                if host.slashed(str(object_of(status).get("overlay"))).endswith(overlay):
                     err(f"prevue: stopping the server ({previous}) drawing another variant of {module} and starting {variant}")
                     self.post(previous, "/shutdown", {})
                     self.await_exit(previous)

@@ -1,14 +1,14 @@
 {
-  "name": "prevue",
+  "name": "prevue-win",
   "interface": {
-    "displayName": "Prevue"
+    "displayName": "Prevue for Windows"
   },
   "plugins": [
     {
-      "name": "prevue",
+      "name": "prevue-win",
       "source": {
         "source": "git-subdir",
-        "url": "https://github.com/kakao/prevue.git",
+        "url": "https://github.com/codebidoof/prevue-fork.git",
         "path": "plugin",
         "ref": "main"
       },

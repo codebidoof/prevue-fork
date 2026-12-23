@@ -2,6 +2,8 @@
 
 This application is Copyright © Kakao Corp. All rights reserved.
 
+This is a modified version (prevue-win), changed by codebidoof to run on Windows: https://github.com/codebidoof/prevue-fork
+
 The following sets forth attribution notices for third party software that may be contained in this application.
 
 If you have any questions about these notices, please email us at [opensource@kakaocorp.com][opensource_kakaocorp.com]

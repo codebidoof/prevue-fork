@@ -27,6 +27,7 @@ import os
 import re
 
 from launcher import jdk_find
+from launcher.host import SEPARATORS, slashed
 
 DAEMON_MAIN = "org.gradle.launcher.daemon.bootstrap.GradleDaemon"
 
@@ -67,10 +68,10 @@ def _epoch(stamp, offset=None):
 
 def repo_build_times(log_text, repo):
     """데몬 로그에서 이 저장소(또는 그 아래)의 빌드를 시작한 시각들(epoch)."""
-    repo = repo.rstrip("/")
+    repo = slashed(repo).rstrip("/")
     out = []
     for m in BUILD_COMMAND.finditer(log_text):
-        d = m.group(1)
+        d = slashed(m.group(1))
         if d != repo and not d.startswith(repo + "/"):
             continue
         t = LINE_TIME.match(log_text, log_text.rfind("\n", 0, m.start()) + 1)
@@ -132,7 +133,7 @@ def repo_builds(log_dir, repo, before=None):
             text = open(p, encoding="utf-8", errors="replace").read()
         except OSError:
             continue
-        if repo.rstrip("/") not in text:
+        if repo.rstrip(SEPARATORS) not in text:
             continue
         when, home = last_repo_build(text, repo, before), daemon_java_home(text)
         if when is not None and home:
@@ -255,8 +256,8 @@ def main(argv, ps_text, env):
     before = max(stamps) if stamps else None
     alive = [d[0] for d in parse_daemons(ps_text, ver or None)]
     daemons = [d for d in (repo_builds(os.path.join(gradle_home, "daemon", ver), repo, before) if repo and ver else [])
-               if os.access(os.path.join(d[2], "bin", "java"), os.X_OK)]
-    if last and not os.access(os.path.join(last, "bin", "java"), os.X_OK):
+               if jdk_find.has_java(d[2])]
+    if last and not jdk_find.has_java(last):
         last = None
     failed = failed_majors(read_runs(os.path.join(os.path.dirname(last_file), "warmup-runs.jsonl")), build_fingerprint(repo)) if repo else set()
     home, src = choose(daemons, last, alive, failed)

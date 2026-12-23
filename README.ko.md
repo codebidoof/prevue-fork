@@ -6,6 +6,8 @@
 
 <p align="center">저장하면 1초, 브라우저에서 다시 그려집니다.<br>에이전트도 같은 화면을 봅니다.</p>
 
+<p align="center"><a href="https://github.com/kakao/prevue">kakao/prevue</a>를 윈도우용으로 고친 비공식 포크입니다. codebidoof가 따로 관리하며 Kakao Corp.와 관련이 없습니다.</p>
+
 <p align="center"><a href="README.md">English</a> | <b>한국어</b></p>
 
 <div align="center">
@@ -127,7 +129,7 @@ Prevue는 워크트리마다 가벼운 서버를 하나씩 띄웁니다.
 
 ### 요구 사항
 
-- **macOS**와 Command Line Tools(`python3`) — 없으면 에이전트가 설치 창을 열어 줍니다.
+- **Windows 11**과 [Python 3](https://www.python.org/downloads/)(`PATH`에 `python`), [Git for Windows](https://git-scm.com/download/win). Claude Code에서만 확인했고, 아래의 macOS 설명은 원본 프로젝트의 것입니다.
 - **Java** — Android Studio Ladybug(2024.2) 이상이 있으면 따로 준비할 것이 없습니다. 프로젝트가 JDK 17이어도 괜찮습니다.
   - 그보다 오래된 Android Studio에 들어 있는 Java 17로는 프리뷰 서버를 띄울 수 없습니다.
   - Android Studio가 없으면 JDK 21 이상을 설치하세요. `brew install openjdk@25`는 sudo 없이 설치되고, Prevue가 그 위치(또는 `Library/Java/JavaVirtualMachines` · SDKMAN)에서 알아서 찾습니다. JDK 25 이상이면 콜드 스타트가 1초쯤 빨라집니다.
@@ -139,15 +141,15 @@ Prevue는 워크트리마다 가벼운 서버를 하나씩 띄웁니다.
 
 ```sh
 # Claude Code
-claude plugin marketplace add https://github.com/kakao/prevue.git
-claude plugin install prevue@prevue
+claude plugin marketplace add https://github.com/codebidoof/prevue-fork.git
+claude plugin install prevue-win@prevue-win
 
 # Codex
-codex plugin marketplace add https://github.com/kakao/prevue.git
-codex plugin add prevue@prevue
+codex plugin marketplace add https://github.com/codebidoof/prevue-fork.git
+codex plugin add prevue-win@prevue-win
 ```
 
-설치한 뒤에는 에이전트에게 파일 이름만 말하면 됩니다. 스킬을 직접 부르면 더 확실합니다(Claude Code는 `/prevue`, Codex는 `$prevue:prevue`).
+설치한 뒤에는 에이전트에게 파일 이름만 말하면 됩니다. 스킬을 직접 부르면 더 확실합니다(Claude Code는 `/prevue`, Codex는 `$prevue-win:prevue`).
 
 ```
 ForYouScreen.kt Preview 실행해줘
@@ -177,16 +179,16 @@ Prevue는 프로젝트의 빌드 파일 · 플러그인 · 태스크를 바꾸�
 
 ```sh
 # Claude Code — 재시작하거나 /reload-plugins를 실행해야 적용됩니다
-claude plugin marketplace update prevue
-claude plugin update prevue@prevue
+claude plugin marketplace update prevue-win
+claude plugin update prevue-win@prevue-win
 
 # Codex — update 명령이 없어 add를 다시 실행합니다
 codex plugin marketplace upgrade
-codex plugin add prevue@prevue
+codex plugin add prevue-win@prevue-win
 ```
 
 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)에서 볼 수 있습니다.
-막히면 에이전트에게 `prevue log`를 읽어 달라고 하세요. 그래도 안 되면 [이슈로 알려 주세요](https://github.com/kakao/prevue/issues/new?template=not-working.yml).
+막히면 에이전트에게 `prevue log`를 읽어 달라고 하세요. 그래도 안 되면 [이슈로 알려 주세요](https://github.com/codebidoof/prevue-fork/issues).
 
 ## 지원 범위
 

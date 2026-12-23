@@ -14,6 +14,8 @@ import glob
 import os
 import re
 
+from launcher import host
+
 AS_JBR = "Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 
@@ -31,7 +33,7 @@ def version(home):
 
 
 def has_java(home):
-    return os.access(os.path.join(home, "bin", "java"), os.X_OK)
+    return os.access(host.java_of(home), os.X_OK)
 
 
 def usable(v):
@@ -51,7 +53,9 @@ def search_places(env):
     """(먼저 볼 자리, 발견할 자리 glob). PREVUE_JDK_SEARCH(콜론으로 나눈 glob)가 있으면 둘 다 그것으로 바꾼다 —
     테스트가 이 머신의 진짜 설치본을 보지 않게 한다."""
     if env.get("PREVUE_JDK_SEARCH"):
-        return [], [p for p in env["PREVUE_JDK_SEARCH"].split(":") if p]
+        return [], [p for p in env["PREVUE_JDK_SEARCH"].split(os.pathsep) if p]
+    if host.WINDOWS:
+        return host.windows_jdks(env)
     home = env.get("HOME", os.path.expanduser("~"))
     prefer = ["/" + AS_JBR, os.path.join(home, AS_JBR)]    # 둘째는 JetBrains Toolbox 가 까는 자리
     brews = [env["HOMEBREW_PREFIX"]] if env.get("HOMEBREW_PREFIX") else ["/opt/homebrew", "/usr/local"]
